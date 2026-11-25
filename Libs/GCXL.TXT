@@ -1,10 +1,15 @@
-CLRSCR............plot              DUMP..............plot
-INSTALLKEYB.......keyb              KEYDOWN...........keyb
-PLOT..............plot              PUTX..............plot
-UNINSTALLKEYB.....keyb              
+CLRSCR............PLOT              CPUHALT...........PLOT
+DUMP..............PLOT              HLINE.............PLOT
+INSTALLKEYB.......KEYB              KEYDOWN...........KEYB
+PLOT..............PLOT              PRINTTXT..........PLOT
+PUTX..............PLOT              UNINSTALLKEYB.....KEYB
+VLINE.............PLOT              VPAGEOFF..........PLOT
+VPAGESEG..........PLOT              
 
-keyb              Offset: 00000010H  Code and data size: 11eH
+KEYB              Offset: 00000010H  Code and data size: 11eH
   INSTALLKEYB       KEYDOWN           UNINSTALLKEYB   
 
-plot              Offset: 000001e0H  Code and data size: d29eH
-  CLRSCR            DUMP              PLOT              PUTX
+PLOT              Offset: 000001e0H  Code and data size: fbe1H
+  CLRSCR            CPUHALT           DUMP              HLINE
+  PLOT              PRINTTXT          PUTX              VLINE
+  VPAGEOFF          VPAGESEG        

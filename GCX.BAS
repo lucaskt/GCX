@@ -6,12 +6,14 @@
 DEFINT B, D, I, K, S
 
 'Includes files necessary for program to run.
-'$INCLUDE: 'KEYB.INC'
-'$INCLUDE: 'PLOT.INC'
-'$INCLUDE: 'STRUCT.INC'
+'$INCLUDE: 'INCS\KEYB.BAS'
+'$INCLUDE: 'INCS\PLOT.BAS'
+'$INCLUDE: 'INCS\STRUCT.BAS'
 
 'Routines used in game.
 DECLARE SUB BMPSAVE (Filename$)
+DECLARE SUB DRAWBOX (X1 AS INTEGER, Y1 AS INTEGER, X2 AS INTEGER, Y2 AS INTEGER, C AS INTEGER, bFilled AS INTEGER)
+DECLARE SUB DRAWTEXT (X AS INTEGER, Y AS INTEGER, C AS INTEGER, Text AS STRING)
 DECLARE SUB HALLFAME (lScore AS LONG)
 DECLARE SUB INITGAME ()
 DECLARE SUB INITGRAPHICS ()
@@ -21,6 +23,7 @@ DECLARE SUB SHOOT (iShip AS INTEGER, iShot AS INTEGER)
 DECLARE SUB UPDATESHIP (ShipIndex AS INTEGER)
 
 DECLARE FUNCTION COLLISION% (Shot AS ANY, Ship AS ANY)
+DECLARE FUNCTION IIF% (Condition AS INTEGER, TrueVal AS INTEGER, FalseVal AS INTEGER)
 DECLARE FUNCTION MAINMENU% ()
 DECLARE FUNCTION RUNGAME& ()
 
@@ -36,6 +39,10 @@ CONST dDOWN = 1
 CONST dUP = -1
 CONST dLEFT = -1
 CONST dRIGHT = 1
+
+'Play Area definitions
+CONST yPLAYTOP = 8
+CONST yPLAYBOTTOM = 175
 
 'Maximum limits of objects on screen.
 CONST iMAXENEMY = 6
@@ -90,7 +97,7 @@ INITENEMYCLASSES
 'FOR i = 0 TO 9
 '    PUT (i * 16, 0), Effect(0, i)
 'NEXT i
-'FOR i = 0 TO 2
+'FOR i = 0 TO 3
 '    PUT (i * 16 + 48, 16), MaskSp(0, i)
 '    PUT (i * 16, 16), Sprite(0, i)
 'NEXT i
@@ -104,7 +111,7 @@ DO
    iOption = MAINMENU
    SELECT CASE iOption
    CASE 0
-       CLRSCR
+       CLRSCR 0
        lScore = RUNGAME
        HALLFAME lScore
   
@@ -149,6 +156,26 @@ END IF
 
 END FUNCTION
 
+SUB DRAWBOX (X1 AS INTEGER, Y1 AS INTEGER, X2 AS INTEGER, Y2 AS INTEGER, C AS INTEGER, bFilled AS INTEGER)
+    DIM Y AS INTEGER
+    IF bFilled THEN
+        FOR Y = Y1 TO Y2
+            HLINE X1, X2, Y, C
+        NEXT Y
+    ELSE
+        HLINE X1, X2, Y1, C
+        HLINE X1, X2, Y2, C
+        VLINE X1, Y1, Y2, C
+        VLINE X2, Y1, Y2, C
+    END IF
+END SUB
+
+SUB DRAWTEXT (Lin AS INTEGER, Col AS INTEGER, C AS INTEGER, Text AS STRING)
+    IF LEN(Text) > 0 THEN
+        PRINTTXT Col * 8, Lin * 8, C, VARSEG(Text), SADD(Text), LEN(Text)
+    END IF
+END SUB
+
 SUB HALLFAME (lScore AS LONG)
     DIM iNum AS INTEGER
     DIM Entry(10) AS EntryType
@@ -190,19 +217,28 @@ SUB HALLFAME (lScore AS LONG)
         END IF
     END IF
 
-    CLS
-    COLOR 4
-    LOCATE 6, 14: PRINT "HALL OF FAME"
+    CLRSCR 0
+    DRAWTEXT 6, 14, 4, "HALL OF FAME"
 
     FOR iNum = 0 TO 9
-        COLOR 9
-        LOCATE 8 + iNum, 1
-        PRINT USING "##.& ######"; iNum + 1; Entry(iNum).PName; Entry(iNum).Score
+        Y% = 8 + iNum
+        IF iNum < 9 THEN
+                DRAWTEXT Y%, 1, 9, "0" + LTRIM$(STR$(iNum + 1)) + "."
+        ELSE
+                DRAWTEXT Y%, 1, 9, "10."
+        END IF
+        DRAWTEXT Y%, 4, 9, Entry(iNum).PName
+        DRAWTEXT Y%, 32, 9, STR$(Entry(iNum).Score)
     NEXT iNum
+    DUMP
     SLEEP
 
     CLOSE #1
 END SUB
+
+FUNCTION IIF% (Condition AS INTEGER, TrueVal AS INTEGER, FalseVal AS INTEGER)
+    IF Condition THEN IIF = TrueVal ELSE IIF = FalseVal
+END FUNCTION
 
 'This routine sets up enemy ships classes.
 SUB INITENEMYCLASSES
@@ -311,7 +347,7 @@ Ship(0).State = sNORMAL
 
 'Initializes ship's position.
 Ship(0).Position.X = INT((303 - 0 + 1) * RND + 0)
-Ship(0).Position.Y = 200 - 32 - 16 - 1
+Ship(0).Position.Y = 159
 
 'Defines own type (not used except for enemy ships).
 Ship(0).ShipType = 0
@@ -344,7 +380,7 @@ FOR iNum = 1 TO iEnemyCount
     Ship(iNum).EnergyRestoreSpeed = EnemyClass(Ship(iNum).ShipType).EnergyRestoreSpeed
 
     Ship(iNum).Position.X = INT((303 - 0 + 1) * RND + 0)
-    Ship(iNum).Position.Y = 0
+    Ship(iNum).Position.Y = 8
     
     Ship(iNum).Acceleration = EnemyClass(Ship(iNum).ShipType).Acceleration
     Ship(iNum).Speed = 0
@@ -368,7 +404,7 @@ FOR iNum = 0 TO iStarCount - 1
     Star(iNum).C = INT((31 - 16 + 1) * RND + 16)
     Star(iNum).S = INT((5 - 1 + 1) * RND + 1)
     Star(iNum).X = INT((319 - 0 + 1) * RND + 0)
-    Star(iNum).Y = INT(((199 - 32) - 0 + 1) * RND + 0)
+    Star(iNum).Y = INT((175 - 8 + 1) * RND + 8)
 NEXT iNum
 
 FOR iNum = 1 TO (iMAXSHOTS - 1)
@@ -441,6 +477,7 @@ DIM sKey AS STRING
 GOSUB DrawScreen
 DO
     GOSUB DrawLabels
+    DUMP
 
     'Clears keyboard buffer.
     DEF SEG = &H40
@@ -478,24 +515,19 @@ EXIT FUNCTION
 
 'Draws menu background.
 DrawScreen:
-  CLS
-  LOCATE 1, 11: COLOR 4
-  PRINT "GALACTIC  CRUISE X"
-  DEF SEG = &HA000
-  BLOAD BasePath$ + "GCRUISE.TTL", 2559
+  CLRSCR 0
+  DRAWTEXT 1, 11, 4, "GALACTIC CRUISE X"
+  DEF SEG = VPAGESEG
+  BLOAD BasePath$ + "GCRUISE.TTL", VPAGEOFF + (2 * 8 * 320&)
   DEF SEG
 RETURN
 
 'Draws menu labels.
 DrawLabels:
-  LOCATE 18, 14: COLOR 4
-  PRINT "MAIN  MENU"
-  LOCATE 20, 14: IF (iOption = 0) THEN COLOR 9 ELSE COLOR 1
-  PRINT "GAME START"
-  LOCATE 21, 13: IF (iOption = 1) THEN COLOR 9 ELSE COLOR 1
-  PRINT "HALL OF FAME"
-  LOCATE 22, 17: IF (iOption = 2) THEN COLOR 12 ELSE COLOR 1
-  PRINT "EXIT"
+  DRAWTEXT 18, 14, 4, "MAIN MENU"
+  DRAWTEXT 20, 14, IIF(iOption = 0, 9, 1), "GAME START"
+  DRAWTEXT 21, 13, IIF(iOption = 1, 9, 1), "HALL OF FAME"
+  DRAWTEXT 22, 17, IIF(iOption = 2, 12, 1), "EXIT"
 RETURN
 
 END FUNCTION
@@ -532,67 +564,30 @@ SHARED Effect() AS LONG
 SHARED MaskSp() AS LONG
 SHARED Sprite() AS LONG
 
-'Clear screen and paint it gray.
-CLS
-PAINT (0, 0), 22
-
-'Draw upper silver borders.
-LINE (0, 6)-(319, 6), 25
-LINE (0, 7)-(319, 7), 21
-
-'Draw bottom silver borders.
-LINE (0, 176)-(319, 176), 21
-LINE (0, 177)-(319, 177), 25
-
-'Draw outile for energy bar.
-LINE (23 - 2, 183 - 2)-(123 + 2, 191 + 2), 23, B
-LINE (23 - 1, 183 - 1)-(123 + 1, 191 + 1), 25, B
-
-LINE (23, 191 + 1)-(123 + 1, 191 + 1), 20
-LINE (123 + 1, 183)-(123 + 1, 191 + 1), 20
-
-'Draw outline for score marker.
-LINE (240 - 2, 183 - 2)-(295 + 2, 191 + 2), 23, B
-LINE (240 - 1, 183 - 1)-(295 + 1, 191 + 1), 20, B
-
-LINE (240, 191 + 1)-(295 + 1, 191 + 1), 25
-LINE (295 + 1, 183)-(295 + 1, 191 + 1), 25
-LINE (240, 183)-(295, 183), 0
-
-'Draw outline for lives.
-LINE (140, 179)-(227, 198), 23, B
-LINE (141, 180)-(226, 197), 20, B
-
-LINE (158, 180)-(158, 197), 20
-LINE (175, 180)-(175, 197), 20
-LINE (192, 180)-(192, 197), 20
-LINE (209, 180)-(209, 197), 20
-
-LINE (141, 180)-(226, 180), 25
-LINE (141, 180)-(141, 197), 25
-
 DIM iCost, iShip, iShot, iStar AS INTEGER
 
-DIM iLives AS INTEGER
-DIM lScore AS LONG
-DIM iLastS AS INTEGER
+DIM iLives     AS INTEGER
+DIM lScore     AS LONG
+DIM lPrevScore AS LONG
+DIM iLastS     AS INTEGER
+DIM sScoreText AS STRING
 iLives = 5
 lScore = 0
+lPrevScore = -1
 iLastS = 0
-
-GOSUB DrawLives
 
 DIM sDT         AS SINGLE
 DIM sFPS        AS SINGLE
 DIM lFrameCount AS LONG
 DIM sST         AS SINGLE
+DIM sFPSText    AS STRING
 
 sDT = TIMER
 lFrameCount = 0
 sST = TIMER
 
 COLOR 15
-DEF SEG = &H40
+sFPSText = ""
 DO
     iShotCount = 0
     IF (lScore <> 0) THEN
@@ -600,8 +595,12 @@ DO
     END IF
     INITGAME
     DO
+        DEF SEG = &H40
         POKE &H1A, PEEK(&H1C)
+        DEF SEG
        
+        GOSUB DrawHUD
+        GOSUB DrawLives
         GOSUB DoStars
         GOSUB DoShips
         GOSUB DoShots
@@ -609,12 +608,13 @@ DO
 
         lFrameCount = lFrameCount + 1
    
-        GOSUB VSync
-
-        DUMP
-        CLRSCR
-
-        LOCATE 24, 31: PRINT USING "#######"; lScore;
+        IF lScore <> lPrevScore THEN
+            sScoreText = RIGHT$("       " + LTRIM$(STR$(lScore)), 7)
+            lPrevScore = lScore
+        END IF
+        DRAWBOX 240, 183, 295, 191, 0, bTRUE
+        DRAWTEXT 23, 30, 15, sScoreText
+        'LOCATE 24, 31: PRINT USING "#######"; lScore;
         IF ((lScore \ 10000) > iLastS) THEN
             iLastS = lScore \ 10000
             IF (iLives < 5) THEN
@@ -624,17 +624,26 @@ DO
         END IF
 
         IF (TIMER > (sDT + .1)) THEN
-                LOCATE 1, 1
                 sFPS = (lFrameCount / (TIMER - sST))
-                PRINT USING "FPS: ##.##"; INT(sFPS * 100) / 100
+                sFPSText = "FPS: " + STR$(INT(sFPS))
+                
+                'LOCATE 1,1
+                'PRINT USING "FPS: ##.##"; INT(sFPS * 100) / 100
                 sDT = TIMER
         END IF
+        
         IF (KEYDOWN(kESC)) THEN
             iLives = 0
         END IF
+       
+        DRAWTEXT 0, 0, 15, sFPSText
+        'GOSUB VSync
+        DUMP
+        CLRSCR 0
+        CPUHALT
+
     LOOP UNTIL ((KEYDOWN(kESC)) OR (iEnemyCount = 0) OR (iLives = 0))
 LOOP WHILE (iLives > 0)
-DEF SEG
 RUNGAME& = lScore
 EXIT FUNCTION
 
@@ -681,8 +690,10 @@ DoShips:
         DIM dE AS INTEGER
         dE = (Ship(0).Energy / Ship(0).MaxEnergy) * 100
     
-        LINE (23, 183)-(123, 191), 0, BF
-        IF (dE <> 0) THEN LINE (23, 183)-(23 + dE, 191), 9, BF
+        DRAWBOX 23, 183, 123, 191, 0, bTRUE
+        IF (dE <> 0) THEN DRAWBOX 23, 183, 23 + dE, 191, 9, bTRUE
+        'LINE (23, 183)-(123, 191), 0, BF
+        'IF (dE <> 0) THEN LINE (23, 183)-(23 + dE, 191), 9, BF
    
         IF (KEYDOWN(kSPACE)) THEN
             IF ((iShotCount < iMAXSHOTS) AND (Ship(0).Energy > Cost(0).Shot)) THEN SHOOT 0, 0
@@ -700,7 +711,7 @@ DoShips:
         Ship(0).MaxEnergy = 1024
         Ship(0).Speed = 0
         Ship(0).Position.X = INT((303 - 0 + 1) * RND + 0)
-        Ship(0).Position.Y = 200 - 32 - 16 - 1
+        Ship(0).Position.Y = 159
        
     'If ship's exploding then draw it exploding.
     ELSEIF (Ship(0).State >= sEXPLO2) THEN
@@ -806,11 +817,11 @@ DoShots:
                 END IF
             ELSE
                 Shot(iShot).Position.Y = Shot(iShot).Position.Y + Shot(iShot).Speed
-                IF (Shot(iShot).Position.Y > 151) THEN
+                IF (Shot(iShot).Position.Y > 159) THEN
                     Shot(iShot).Fired = bFALSE
                     iShotCount = iShotCount - 1
                 ELSE
-                    IF (Shot(iShot).Position.Y > 135) THEN
+                    IF (Shot(iShot).Position.Y > 143) THEN
                         IF (Ship(0).State = sNORMAL) THEN
                             IF (COLLISION(Shot(iShot), Ship(0))) THEN
                                 Shot(iShot).Fired = bFALSE
@@ -831,7 +842,7 @@ RETURN
 DoStars:
     iStar = 0
     DO
-        IF ((Star(iStar).Y + Star(iStar).S) > 167) THEN
+        IF ((Star(iStar).Y + Star(iStar).S) > 175) THEN
             iStarCount = iStarCount - 1
             Star(iStar).C = Star(iStarCount - 1).C
             Star(iStar).S = Star(iStarCount - 1).S
@@ -855,7 +866,7 @@ DoRandom:
             Star(iStar).C = INT((31 - 16 + 1) * RND + 16)
             Star(iStar).S = INT((5 - 1 + 1) * RND + 1)
             Star(iStar).X = INT((319 - 0 + 1) * RND + 0)
-            Star(iStar).Y = 0
+            Star(iStar).Y = 8
             iStarCount = iStarCount + 1
         END IF
 
@@ -889,7 +900,7 @@ DoRandom:
             Ship(iShip).EnergyRestoreSpeed = EnemyClass(Ship(iShip).ShipType).EnergyRestoreSpeed
 
             Ship(iShip).Position.X = INT((303 - 0 + 1) * RND + 0)
-            Ship(iShip).Position.Y = 0
+            Ship(iShip).Position.Y = 8
     
             Ship(iShip).Acceleration = EnemyClass(Ship(iShip).ShipType).Acceleration
             Ship(iShip).Speed = 0
@@ -909,24 +920,96 @@ RETURN
 DrawLives:
     DIM i AS INTEGER
 
-    LINE (142, 181)-(225, 196), 0, BF
+    DRAWBOX 142, 181, 225, 196, 0, bTRUE
+    'LINE (142, 181)-(225, 196), 0, BF
 
-    LINE (158, 180)-(158, 197), 20
-    LINE (175, 180)-(175, 197), 20
-    LINE (192, 180)-(192, 197), 20
-    LINE (209, 180)-(209, 197), 20
+    VLINE 158, 180, 197, 20
+    VLINE 175, 180, 197, 20
+    VLINE 192, 180, 197, 20
+    VLINE 209, 180, 197, 20
+    'LINE (158, 180)-(158, 197), 20
+    'LINE (175, 180)-(175, 197), 20
+    'LINE (192, 180)-(192, 197), 20
+    'LINE (209, 180)-(209, 197), 20
 
     FOR i = 0 TO (iLives - 1)
-        PUT (142 + (i * 17), 181), Sprite(0, 0), PSET
+        PUTX 142 + (i * 17), 181, MaskSp(1, 0), Sprite(1, 0)
+        'PUT (142 + (i * 17), 181), Sprite(0, 0), PSET
     NEXT i
 RETURN
 
 VSync:
     WAIT &H3DA, &H8
     WAIT &H3DA, &H8, &H8
-    WAIT &H3DA, &H8
-    WAIT &H3DA, &H8, &H8
+'    WAIT &H3DA, &H8
+'    WAIT &H3DA, &H8, &H8
 RETURN
+
+DrawHUD:
+'Clear screen and paint it gray.
+'CLS
+'PAINT (0, 0), 22
+DRAWBOX 0, 0, 319, 5, 22, bTRUE
+DRAWBOX 0, 178, 319, 199, 22, bTRUE
+
+'Draw upper silver borders.
+HLINE 0, 319, 6, 25
+HLINE 0, 319, 7, 21
+'LINE (0, 6)-(319, 6), 25
+'LINE (0, 7)-(319, 7), 21
+
+'Draw bottom silver borders.
+HLINE 0, 319, 176, 21
+HLINE 0, 319, 177, 25
+'LINE (0, 176)-(319, 176), 21
+'LINE (0, 177)-(319, 177), 25
+
+'Draw outline for energy bar.
+DRAWBOX 21, 181, 125, 193, 23, bFALSE
+DRAWBOX 22, 182, 124, 192, 25, bFALSE
+'LINE (23 - 2, 183 - 2)-(123 + 2, 191 + 2), 23, B
+'LINE (23 - 1, 183 - 1)-(123 + 1, 191 + 1), 25, B
+
+HLINE 23, 124, 192, 20
+VLINE 124, 183, 192, 20
+'LINE (23, 191 + 1)-(123 + 1, 191 + 1), 20
+'LINE (123 + 1, 183)-(123 + 1, 191 + 1), 20
+
+'Draw outline for score marker.
+DRAWBOX 238, 181, 297, 193, 23, bFALSE
+DRAWBOX 239, 182, 296, 192, 20, bTRUE
+'LINE (240 - 2, 183 - 2)-(295 + 2, 191 + 2), 23, B
+'LINE (240 - 1, 183 - 1)-(295 + 1, 191 + 1), 20, B
+
+HLINE 240, 296, 192, 25
+VLINE 296, 183, 192, 25
+HLINE 240, 295, 183, 0
+'LINE (240, 191 + 1)-(295 + 1, 191 + 1), 25
+'LINE (295 + 1, 183)-(295 + 1, 191 + 1), 25
+'LINE (240, 183)-(295, 183), 0
+
+'Draw outline for lives.
+DRAWBOX 140, 179, 227, 198, 23, bFALSE
+DRAWBOX 141, 180, 226, 197, 20, bFALSE
+'LINE (140, 179)-(227, 198), 23, B
+'LINE (141, 180)-(226, 197), 20, B
+
+VLINE 158, 180, 197, 20
+VLINE 175, 180, 197, 20
+VLINE 192, 180, 197, 20
+VLINE 209, 180, 197, 20
+'LINE (158, 180)-(158, 197), 20
+'LINE (175, 180)-(175, 197), 20
+'LINE (192, 180)-(192, 197), 20
+'LINE (209, 180)-(209, 197), 20
+
+
+HLINE 141, 226, 180, 25
+VLINE 141, 180, 197, 25
+'LINE (141, 180)-(226, 180), 25
+'LINE (141, 180)-(141, 197), 25
+RETURN
+
 
 END FUNCTION
 
@@ -1005,7 +1088,7 @@ lMove = 0
 FOR iShot = 0 TO (iMAXSHOTS - 1)
     IF (Shot(iShot).Fired) THEN
         IF (Shot(iShot).Direction = dUP) THEN
-            IF (Shot(iShot).Position.Y < 150) THEN
+            IF (Shot(iShot).Position.Y < 158) THEN
                 DIM iTmpY AS INTEGER
                 iTmpY = Shot(iShot).Position.Y
                 Shot(iShot).Position.Y = 0
