@@ -142,7 +142,7 @@ LOOP
 RESTORETIMER
 UNINSTALLKEYB
 SCREEN 0
-WIDTH 80, 25
+WIDTH 80, 50
 
 'Thanking message
 PRINT "Thank you for playing Galactic Cruise X!"
@@ -718,8 +718,10 @@ FUNCTION RUNGAME&
     DIM lStart          AS LONG
     DIM lDelta          AS LONG
     DIM lRenderedFrames AS LONG
+    DIM lUpdateCount    AS LONG
+    DIM sUPS            AS SINGLE
     DIM sFPS            AS SINGLE
-    DIM sFPSText        AS STRING
+    DIM sStatText       AS STRING
 
     lScore = 0
     iLives = 5
@@ -727,9 +729,10 @@ FUNCTION RUNGAME&
     sRenderInterval = TICKHZ / TARGETFPS
     sRenderAccum = 0
 
+    lUpdateCount = 0
     lRenderedFrames = 0
     lStart = GETTICKS&
-    sFPSText = ""
+    sStatText = ""
 
     DO
         IF (lScore <> 0) THEN
@@ -748,6 +751,7 @@ FUNCTION RUNGAME&
 
             IF (KEYDOWN(kESC)) THEN iLives = 0
 
+            lUpdateCount = lUpdateCount + 1
             sRenderAccum = sRenderAccum + 1
             bRender = 0
 
@@ -766,12 +770,14 @@ FUNCTION RUNGAME&
                 lNow = GETTICKS&
                 lDelta = lNow - lStart
                 IF lDelta >= TICKHZ THEN
+                    sUPS = (lUpdateCount * TICKHZ) / lDelta
                     sFPS = (lRenderedFrames * TICKHZ) / lDelta
-                    sFPSText = "FPS" + STR$(INT(sFPS))
+                    sStatText = "UPS: " + STR$(INT(sUPS)) + " FPS: " + STR$(INT(sFPS))
+                    lUpdateCount = 0
                     lRenderedFrames = 0
                     lStart = lNow
                 END IF
-                DRAWTEXT 0, 0, 15, sFPSText
+                DRAWTEXT 0, 0, 15, sStatText
 
                 bRender = 1
                 sRenderAccum = sRenderAccum - sRenderInterval
