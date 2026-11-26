@@ -4,25 +4,26 @@
 .code
     tick_count    dd 0
     old_int8      dd 0
-    chain_cnt     db 3
+    chain_acc     dw 0
     is_installed  db 0
 
     new_int8 proc far
         push  ax
         inc   dword ptr cs:[tick_count]
 
-        dec   byte ptr cs:[chain_cnt]
-        jz    short chain_bios
+        add   word ptr cs:[chain_acc], 182
+        cmp   word ptr cs:[chain_acc], 600
+        jb    short no_chain
+        sub   word ptr cs:[chain_acc], 600
 
+        pop   ax
+        jmp   dword ptr cs:[old_int8]
+
+    no_chain:
         mov   al, 20h
         out   20h, al
         pop   ax
         iret
-
-    chain_bios:
-        mov   byte ptr cs:[chain_cnt], 3
-        pop   ax
-        jmp   dword ptr cs:[old_int8]
     new_int8 endp
 
     ; SUB ()
@@ -34,25 +35,28 @@
         push  es
         xor   ax, ax
         mov   es, ax
-
         cli
+
         mov   eax, dword ptr es:[8 * 4]
         mov   dword ptr cs:[old_int8], eax
         mov   word ptr es:[8 * 4], offset new_int8
         mov   word ptr es:[8 * 4 + 2], cs
 
         mov   dword ptr cs:[tick_count], 0
-        mov   byte ptr cs:[chain_cnt], 3
+        mov   word ptr cs:[chain_acc], 0
         mov   byte ptr cs:[is_installed], 1
 
+        ; PIT channel 0, mode 3, 16-bit count.
         mov   al, 36h
         out   43h, al
-        mov   al, 55h
-        out   40h, al
-        mov   al, 55h
-        out   40h, al
-        sti
 
+        ; Divisor 0x4D9E = 19886 => approximately 60 Hz.
+        mov   al, 9Eh
+        out   40h, al
+        mov   al, 4Dh
+        out   40h, al
+
+        sti
         pop   es
     it_done:
         retf
@@ -67,8 +71,8 @@
         push  es
         xor   ax, ax
         mov   es, ax
-
         cli
+
         mov   al, 36h
         out   43h, al
         xor   al, al
@@ -99,16 +103,21 @@
         mov   bx, sp
         mov   cx, word ptr ss:[bx + 04]
         or    cx, cx
-        jz    wt_done
+        jz    short wt_done
 
-        mov   ax, word ptr cs:[tick_count]
+        mov   eax, dword ptr cs:[tick_count]
+        mov   esi, eax
+        xor   ecx, ecx
+        mov   cx, word ptr ss:[bx + 04]
     wt_loop:
         sti
         hlt
-        mov   dx, word ptr cs:[tick_count]
-        sub   dx, ax
-        cmp   dx, cx
+
+        mov   edx, dword ptr cs:[tick_count]
+        sub   edx, esi
+        cmp   edx, ecx
         jb    short wt_loop
+
     wt_done:
         retf 02
     waitticks endp

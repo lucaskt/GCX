@@ -17,5 +17,5 @@ PLOT              Offset: 000001e0H  Code and data size: fbf6H
   PLOT              PRINTTXT          PUTX              VLINE
   VPAGEOFF          VPAGESEG          WAITVSYNC       
 
-PIT               Offset: 000005c0H  Code and data size: c8H
+PIT               Offset: 000005c0H  Code and data size: e0H
   GETTICKS          INITTIMER         RESTORETIMER      WAITTICKS

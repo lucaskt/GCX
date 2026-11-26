@@ -66,6 +66,10 @@ CONST sEXPLO1 = 1
 CONST sEXPLO2 = 3
 CONST sUNEXST = 5
 
+'Game Speed Constants
+CONST TICKHZ = 60
+CONST TARGETFPS = 30
+
 '"Makes numbers more random".
 RANDOMIZE TIMER
 
@@ -720,10 +724,11 @@ FUNCTION RUNGAME&
     lScore = 0
     iLives = 5
 
-    sRenderInterval = VSYNCsRenderAccum = 0
+    sRenderInterval = TICKHZ / TARGETFPS
+    sRenderAccum = 0
 
     lRenderedFrames = 0
-    lStart = GETTICKS
+    lStart = GETTICKS&
     sFPSText = ""
 
     DO
@@ -759,11 +764,11 @@ FUNCTION RUNGAME&
                 DRAWSTARS iStarCount
 
                 lRenderedFrames = lRenderedFrames + 1
-                lNow = GETTICKS
-                IF lNow < lStart THEN lNow = lNow + 65536
+
+                lNow = GETTICKS&
                 lDelta = lNow - lStart
-                IF lDelta >= 55 THEN
-                    sFPS = (lRenderedFrames * 55) / lDelta
+                IF lDelta >= TICKHZ THEN
+                    sFPS = (lRenderedFrames * TICKHZ) / lDelta
                     sFPSText = "FPS" + STR$(INT(sFPS))
                     lRenderedFrames = 0
                     lStart = lNow
@@ -774,8 +779,8 @@ FUNCTION RUNGAME&
                 sRenderAccum = sRenderAccum - sRenderInterval
             END IF
 
-            WAITVSYNC
-            'WAITTICKS 1
+            'WAITVSYNC
+            WAITTICKS 1
 
             IF bRender THEN DUMP
         LOOP UNTIL (KEYDOWN(kESC) OR iEnemyCount = 0 OR iLives = 0)
