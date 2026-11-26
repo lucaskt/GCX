@@ -1,10 +1,12 @@
 CLRSCR............PLOT              CPUHALT...........PLOT
-DUMP..............PLOT              HLINE.............PLOT
+DUMP..............PLOT              GETTICKS..........PIT
+HLINE.............PLOT              INITTIMER.........PIT
 INSTALLKEYB.......KEYB              KEYDOWN...........KEYB
 PLOT..............PLOT              PRINTTXT..........PLOT
-PUTX..............PLOT              UNINSTALLKEYB.....KEYB
-VLINE.............PLOT              VPAGEOFF..........PLOT
-VPAGESEG..........PLOT              
+PUTX..............PLOT              RESTORETIMER......PIT
+UNINSTALLKEYB.....KEYB              VLINE.............PLOT
+VPAGEOFF..........PLOT              VPAGESEG..........PLOT
+WAITFRAME.........PIT               
 
 KEYB              Offset: 00000010H  Code and data size: 11eH
   INSTALLKEYB       KEYDOWN           UNINSTALLKEYB   
@@ -13,3 +15,6 @@ PLOT              Offset: 000001e0H  Code and data size: fbe1H
   CLRSCR            CPUHALT           DUMP              HLINE
   PLOT              PRINTTXT          PUTX              VLINE
   VPAGEOFF          VPAGESEG        
+
+PIT               Offset: 00000590H  Code and data size: bdH
+  GETTICKS          INITTIMER         RESTORETIMER      WAITFRAME
