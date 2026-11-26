@@ -366,4 +366,27 @@ vpage_seg ends
         pop bp
         retf 12
     printtxt endp
+
+    ; SUB()
+    public waitvsync
+    waitvsync proc far
+        retf
+        mov al, 1
+        mov dx, 3D4h
+        out dx, al
+
+        mov dx, 3D5h
+
+    wv_wait_set:
+        in al, dx
+        test al, 2
+        jz wv_wait_set
+
+    wv_wait_clear:
+        in al, dx
+        test al, 2
+        jnz wv_wait_clear
+
+        retf
+    waitvsync endp
 end

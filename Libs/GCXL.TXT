@@ -6,15 +6,16 @@ PLOT..............PLOT              PRINTTXT..........PLOT
 PUTX..............PLOT              RESTORETIMER......PIT
 UNINSTALLKEYB.....KEYB              VLINE.............PLOT
 VPAGEOFF..........PLOT              VPAGESEG..........PLOT
-WAITFRAME.........PIT               
+WAITTICKS.........PIT               WAITVSYNC.........PLOT
+
 
 KEYB              Offset: 00000010H  Code and data size: 11eH
   INSTALLKEYB       KEYDOWN           UNINSTALLKEYB   
 
-PLOT              Offset: 000001e0H  Code and data size: fbe1H
+PLOT              Offset: 000001e0H  Code and data size: fbf6H
   CLRSCR            CPUHALT           DUMP              HLINE
   PLOT              PRINTTXT          PUTX              VLINE
-  VPAGEOFF          VPAGESEG        
+  VPAGEOFF          VPAGESEG          WAITVSYNC       
 
-PIT               Offset: 00000590H  Code and data size: bdH
-  GETTICKS          INITTIMER         RESTORETIMER      WAITFRAME
+PIT               Offset: 000005c0H  Code and data size: c8H
+  GETTICKS          INITTIMER         RESTORETIMER      WAITTICKS
