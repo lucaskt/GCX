@@ -392,7 +392,7 @@ SUB INITENEMYCLASSES
     EnemyClass(0).Boundaries.Right = 13
 
     'Defines ship's energy settings.
-    EnemyClass(0).Cost.MOVE = 10
+    EnemyClass(0).Cost.Movement = 10
     EnemyClass(0).Cost.Shot = 65
     EnemyClass(0).EnergyRestoreSpeed = 50
     EnemyClass(0).MaxEnergy = 480
@@ -418,7 +418,7 @@ SUB INITENEMYCLASSES
     EnemyClass(1).Boundaries.Right = 13
 
     'Defines ship's energy settings.
-    EnemyClass(1).Cost.MOVE = 5
+    EnemyClass(1).Cost.Movement = 5
     EnemyClass(1).Cost.Shot = 60
     EnemyClass(1).EnergyRestoreSpeed = 30
     EnemyClass(1).MaxEnergy = 280
@@ -456,7 +456,7 @@ SUB INITGAME
     SHARED iStarCount  AS INTEGER
     SHARED iShotCount  AS INTEGER
 
-    Cost(0).MOVE = 30
+    Cost(0).Movement = 30
     Cost(0).Shot = 50
 
     Cost(1) = EnemyClass(0).Cost
@@ -670,7 +670,7 @@ SUB MOVE (iShip AS INTEGER, dDir AS INTEGER, iCost AS INTEGER)
     SHARED Ship() AS ShipType
 
     'Updates ship energy and speed.
-    Ship(iShip).Energy = Ship(iShip).Energy - Cost(iCost).MOVE
+    Ship(iShip).Energy = Ship(iShip).Energy - Cost(iCost).Movement
     Ship(iShip).Speed = Ship(iShip).Speed + (dDir * Ship(iShip).Acceleration)
 
 END SUB
@@ -951,7 +951,7 @@ SUB UPDATESHIP (ShipIndex AS INTEGER)
     'Move of the "dumb"(intelligence 0) enemy.
     IF (EnemyClass(Ship(ShipIndex).ShipType).Inteligence = 0) THEN
         'Defensive action of the ship.
-        IF (Ship(ShipIndex).Energy > Cost(Ship(ShipIndex).ShipType + 1).MOVE) THEN
+        IF (Ship(ShipIndex).Energy > Cost(Ship(ShipIndex).ShipType + 1).Movement) THEN
             IF (bHit) THEN
                 MOVE ShipIndex, SGN(lMove), (Ship(ShipIndex).ShipType + 1)
             ELSE
@@ -960,7 +960,7 @@ SUB UPDATESHIP (ShipIndex AS INTEGER)
                 ELSEIF (Ship(ShipIndex).Position.X > 279) THEN
                     MOVE ShipIndex, dLEFT, (Ship(ShipIndex).ShipType + 1)
                 ELSE
-                    IF (Ship(ShipIndex).Energy >= Cost(Ship(ShipIndex).ShipType + 1).MOVE + Cost(Ship(ShipIndex).ShipType + 1).Shot) THEN
+                    IF (Ship(ShipIndex).Energy >= Cost(Ship(ShipIndex).ShipType + 1).Movement + Cost(Ship(ShipIndex).ShipType + 1).Shot) THEN
                         IF (Ship(ShipIndex).Position.X < Ship(0).Position.X) THEN
                             MOVE ShipIndex, dRIGHT, (Ship(ShipIndex).ShipType + 1)
                         ELSE
@@ -977,7 +977,7 @@ SUB UPDATESHIP (ShipIndex AS INTEGER)
         'Move of the "smart"(intelligence 1) enemy.
     ELSEIF (EnemyClass(Ship(ShipIndex).ShipType).Inteligence = 1) THEN
         'Defensive action of the ship.
-        IF (Ship(ShipIndex).Energy > Cost(Ship(ShipIndex).ShipType + 1).MOVE) THEN
+        IF (Ship(ShipIndex).Energy > Cost(Ship(ShipIndex).ShipType + 1).Movement) THEN
             IF (bHit) THEN
                 MOVE ShipIndex, SGN(lMove), (Ship(ShipIndex).ShipType + 1)
             ELSE
@@ -986,7 +986,7 @@ SUB UPDATESHIP (ShipIndex AS INTEGER)
                 ELSEIF (Ship(ShipIndex).Position.X > 279) THEN
                     MOVE ShipIndex, dLEFT, (Ship(ShipIndex).ShipType + 1)
                 ELSE
-                    IF (Ship(ShipIndex).Energy >= 3 * Cost(Ship(ShipIndex).ShipType + 1).MOVE + 2 * Cost(Ship(ShipIndex).ShipType + 1).Shot) THEN
+                    IF (Ship(ShipIndex).Energy >= 3 * Cost(Ship(ShipIndex).ShipType + 1).Movement + 2 * Cost(Ship(ShipIndex).ShipType + 1).Shot) THEN
                         IF (Ship(ShipIndex).Position.X < Ship(0).Position.X) THEN
                             MOVE ShipIndex, dRIGHT, (Ship(ShipIndex).ShipType + 1)
                         ELSE
@@ -1017,15 +1017,15 @@ SUB UPDATESHIPS (iEnemyCount AS INTEGER, iLives AS INTEGER)
     IF (Ship(0).State = sNORMAL) THEN
         'Start by player's ship.
         'If player presses the left key then accelerate ship left.
-        IF ((KEYDOWN(kLEFT)) AND (Ship(0).Energy > Cost(0).MOVE)) THEN
+        IF ((KEYDOWN(kLEFT)) AND (Ship(0).Energy > Cost(0).Movement)) THEN
             Ship(0).Speed = Ship(0).Speed + (dLEFT * Ship(0).Acceleration)
-            Ship(0).Energy = Ship(0).Energy - Cost(0).MOVE
+            Ship(0).Energy = Ship(0).Energy - Cost(0).Movement
         END IF
 
         'If player presses the right key then accelerate ship right.
-        IF ((KEYDOWN(kRIGHT)) AND (Ship(0).Energy > Cost(0).MOVE)) THEN
+        IF ((KEYDOWN(kRIGHT)) AND (Ship(0).Energy > Cost(0).Movement)) THEN
             Ship(0).Speed = Ship(0).Speed + (dRIGHT * Ship(0).Acceleration)
-            Ship(0).Energy = Ship(0).Energy - Cost(0).MOVE
+            Ship(0).Energy = Ship(0).Energy - Cost(0).Movement
         END IF
 
         'Adjust to new position checking for collision on borders.
