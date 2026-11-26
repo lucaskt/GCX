@@ -738,9 +738,7 @@ FUNCTION RUNGAME&
 
         INITGAME
         DO
-            DEF SEG = &H40
-            POKE &H1A, PEEK(&H1C)
-            DEF SEG
+            KEYCLEARBUF
 
             UPDATESHIPS iEnemyCount, iLives
             UPDATESHOTS iShotCount, iEnemyCount, lScore

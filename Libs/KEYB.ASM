@@ -101,4 +101,21 @@
 	pop   ax
 	jmp   dword ptr cs:[oldint9]
     keybhandler endp
+
+	; SUB()
+	public keyclearbuf
+	keyclearbuf proc far
+		push    es
+
+		mov     ax, 40h
+		mov	    es, ax
+
+		cli
+		mov     ax, word ptr es:[1Ch]
+		mov     word ptr es:[1Ah], ax
+		sti
+
+		pop     es
+		retf
+	keyclearbuf endp
 end
