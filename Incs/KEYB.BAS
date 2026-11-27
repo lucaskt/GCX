@@ -18,3 +18,5 @@ CONST kDOWN = &H50
 CONST kLEFT = &H4B
 CONST kRIGHT = &H4D
 
+'Constants for function keys
+CONST kDEBUG = &H22

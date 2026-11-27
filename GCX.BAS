@@ -93,6 +93,9 @@ DIM Ship(iMAXENEMY)     AS ShipType
 DIM Shot(iMAXSHOTS - 1) AS ShotType
 DIM Star(iMAXSTARS - 1) AS StarType
 
+DIM iDebugMode AS INTEGER
+iDebugMode = bFALSE
+
 'Lines to check out how much more free memory the program can use
 'PRINT "Size of next free block:"; FRE(0)
 'PRINT "Largest Array: "; FRE(-1)
@@ -216,6 +219,7 @@ END SUB
 
 SUB DRAWHUD
     SHARED Ship() AS ShipType
+    SHARED iDebugMode AS INTEGER
     DIM dE AS INTEGER
 
     'Clear screen and paint it gray.
@@ -250,6 +254,10 @@ SUB DRAWHUD
     DRAWBOX 23, 183, 123, 191, 0, bTRUE
     dE = (Ship(0).Energy / Ship(0).MaxEnergy) * 100
     IF (dE > 0) THEN DRAWBOX 23, 183, 23 + dE, 191, 9, bTRUE
+
+    IF iDebugMode THEN
+        DRAWTEXT 23, 7, 15, STR$(INT(dE)) + "%"
+    END IF
 
     'Draw outline for lives.
     DRAWBOX 140, 179, 227, 198, 23, bFALSE
@@ -297,6 +305,7 @@ END SUB
 SUB DRAWSHIPS (iEnemyCount AS INTEGER)
     SHARED Ship() AS ShipType
     SHARED Sprite() AS LONG, MaskSp() AS LONG, Effect() AS LONG
+    SHARED iDebugMode AS INTEGER
 
     DIM iSpriteIndex AS INTEGER
     DIM i AS INTEGER
@@ -305,7 +314,7 @@ SUB DRAWSHIPS (iEnemyCount AS INTEGER)
         iSpriteIndex = IIF(i = 0, 0, Ship(i).ShipType + 1)
 
         'Debug Ship Energy Level
-        IF (i <> 0) THEN
+        IF iDebugMode AND (i <> 0) THEN
             dE = INT(10 * Ship(i).Energy / Ship(i).MaxEnergy)
 
             IF dE < 0 THEN dE = 0
@@ -771,6 +780,7 @@ FUNCTION RUNGAME&
     SHARED iShotCount   AS INTEGER
     SHARED iStarCount   AS INTEGER
     SHARED iLives       AS INTEGER
+    SHARED iDebugMode     AS INTEGER
 
     DIM lScore          AS LONG
 
@@ -786,6 +796,7 @@ FUNCTION RUNGAME&
     DIM sUPS            AS SINGLE
     DIM sFPS            AS SINGLE
     DIM sStatText       AS STRING
+
 
     lScore = 0
     iLives = 5
@@ -813,6 +824,7 @@ FUNCTION RUNGAME&
             RANDOMEVENT
             UPDATESCORE lScore, iLives
 
+            IF (KEYDOWN(kDEBUG)) THEN iDebugMode = bTRUE
             IF (KEYDOWN(kESC)) THEN iLives = 0
 
             lUpdateCount = lUpdateCount + 1
@@ -833,10 +845,11 @@ FUNCTION RUNGAME&
 
                 lNow = GETTICKS&
                 lDelta = lNow - lStart
-                IF lDelta >= TICKHZ THEN
+                IF iDebugMode AND lDelta >= TICKHZ THEN
                     sUPS = (lUpdateCount * TICKHZ) / lDelta
                     sFPS = (lRenderedFrames * TICKHZ) / lDelta
                     sStatText = "UPS: " + STR$(INT(sUPS)) + " FPS: " + STR$(INT(sFPS))
+                    sStatText = sStatText + " SHOTS: " + STR$(iShotCount) + " ENEMIES: " + STR$(iEnemyCount)
                     lUpdateCount = 0
                     lRenderedFrames = 0
                     lStart = lNow
