@@ -12,6 +12,7 @@ DEFINT B, D, I, K, S
 '$INCLUDE: 'INCS\STRUCT.BAS'
 
 'Routines used in game.
+DECLARE SUB APPLYFRICTION (iShip AS INTEGER)
 DECLARE SUB BMPSAVE (Filename$)
 DECLARE SUB DRAWBOX (X1 AS INTEGER, Y1 AS INTEGER, X2 AS INTEGER, Y2 AS INTEGER, C AS INTEGER, bFilled AS INTEGER)
 DECLARE SUB DRAWHUD ()
@@ -149,6 +150,20 @@ PRINT "Thank you for playing Galactic Cruise X!"
 SYSTEM
 
 REM $STATIC
+SUB APPLYFRICTION (iShip AS INTEGER)
+
+    SHARED Ship() AS ShipType
+
+    IF Ship(iShip).Speed > 0 THEN
+        Ship(iShip).Speed = Ship(iShip).Speed - Ship(iShip).Friction
+        IF Ship(iShip).Speed < 0 THEN Ship(iShip).Speed = 0
+    ELSEIF Ship(iShip).Speed < 0 THEN
+        Ship(iShip).Speed = Ship(iShip).Speed + Ship(iShip).Friction
+        IF Ship(iShip).Speed > 0 THEN Ship(iShip).Speed = 0
+    END IF
+
+END SUB
+
 'This rountine checks for collisions between shots and ships, if collision
 'has ocurred it returns bTRUE == -1, if not it returns bFALSE == 0.
 FUNCTION COLLISION% (Shot AS ShotType, Ship AS ShipType)
@@ -396,13 +411,15 @@ SUB INITENEMYCLASSES
     EnemyClass(0).Boundaries.Right = 13
 
     'Defines ship's energy settings.
-    EnemyClass(0).Cost.Movement = 10
-    EnemyClass(0).Cost.Shot = 65
-    EnemyClass(0).EnergyRestoreSpeed = 50
-    EnemyClass(0).MaxEnergy = 480
+    EnemyClass(0).Cost.Movement = 5
+    EnemyClass(0).Cost.Shot = 80
+    EnemyClass(0).EnergyRestoreSpeed = 10
+    EnemyClass(0).MaxEnergy = 240
 
     'Defines ship's control variables.
-    EnemyClass(0).Acceleration = 4
+    EnemyClass(0).Acceleration = 2
+    EnemyClass(0).MaxSpeed = 2
+    EnemyClass(0).Friction = 1
     EnemyClass(0).Inteligence = 0
 
     'Defines ship's shot boundaries.
@@ -413,7 +430,8 @@ SUB INITENEMYCLASSES
 
     'Defines ship's shot information.
     EnemyClass(0).ShotType = 1
-    EnemyClass(0).ShotSpeed = 3
+    EnemyClass(0).ShotSpeed = 2
+    EnemyClass(0).ShotCooldown = 30
 
     'Defines ship's boundaries.
     EnemyClass(1).Boundaries.Top = 1
@@ -422,13 +440,15 @@ SUB INITENEMYCLASSES
     EnemyClass(1).Boundaries.Right = 13
 
     'Defines ship's energy settings.
-    EnemyClass(1).Cost.Movement = 5
-    EnemyClass(1).Cost.Shot = 60
-    EnemyClass(1).EnergyRestoreSpeed = 30
-    EnemyClass(1).MaxEnergy = 280
+    EnemyClass(1).Cost.Movement = 1
+    EnemyClass(1).Cost.Shot = 120
+    EnemyClass(1).EnergyRestoreSpeed = 10
+    EnemyClass(1).MaxEnergy = 260
 
     'Defines ship's control variables.
     EnemyClass(1).Acceleration = 3
+    EnemyClass(1).MaxSpeed = 3
+    EnemyClass(1).Friction = 1
     EnemyClass(1).Inteligence = 1
 
     'Defines ship's shot boundaries.
@@ -439,7 +459,8 @@ SUB INITENEMYCLASSES
 
     'Defines ship's shot information.
     EnemyClass(1).ShotType = 2
-    EnemyClass(1).ShotSpeed = 7
+    EnemyClass(1).ShotSpeed = 4
+    EnemyClass(1).ShotCooldown = 80
 
 END SUB
 
@@ -460,7 +481,7 @@ SUB INITGAME
     SHARED iStarCount  AS INTEGER
     SHARED iShotCount  AS INTEGER
 
-    Cost(0).Movement = 30
+    Cost(0).Movement = 15
     Cost(0).Shot = 50
 
     Cost(1) = EnemyClass(0).Cost
@@ -478,11 +499,13 @@ SUB INITGAME
     'Defines ship's energy settings.
     Ship(0).Energy = 320
     Ship(0).MaxEnergy = 320
-    Ship(0).EnergyRestoreSpeed = 40
+    Ship(0).EnergyRestoreSpeed = 30
 
     'Defines ship's control variables.
-    Ship(0).Acceleration = 5
+    Ship(0).Acceleration = 3
     Ship(0).Speed = 0
+    Ship(0).MaxSpeed = 4
+    Ship(0).Friction = 1
     Ship(0).State = sNORMAL
 
     'Initializes ship's position.
@@ -501,6 +524,8 @@ SUB INITGAME
     'Defines ship's shot information.
     Ship(0).ShotType = 0
     Ship(0).ShotSpeed = 2
+    Ship(0).ShotCooldown = 10
+    Ship(0).CooldownTimer = 0
 
     'Initializes enemy count.
     iEnemyCount = INT((iMAXENEMY - 1 + 1) * RND + 1)
@@ -520,15 +545,19 @@ SUB INITGAME
         Ship(iNum).Position.Y = 8
 
         Ship(iNum).Acceleration = EnemyClass(Ship(iNum).ShipType).Acceleration
+        Ship(iNum).MaxSpeed = EnemyClass(Ship(iNum).ShipType).MaxSpeed
+        Ship(iNum).Friction = EnemyClass(Ship(iNum).ShipType).Friction
         Ship(iNum).Speed = 0
         Ship(iNum).State = sNORMAL
 
         Ship(iNum).ShotBounds = EnemyClass(Ship(iNum).ShipType).ShotBounds
         Ship(iNum).ShotType = EnemyClass(Ship(iNum).ShipType).ShotType
         Ship(iNum).ShotSpeed = EnemyClass(Ship(iNum).ShipType).ShotSpeed
+        Ship(iNum).ShotCooldown = EnemyClass(Ship(iNum).ShipType).ShotCooldown
+        Ship(iNum).CooldownTimer = 0
     NEXT iNum
 
-    FOR iNum = iEnemyCount TO iMAXENEMY
+    FOR iNum = iEnemyCount + 1 TO iMAXENEMY
         Ship(iNum).State = sUNEXST
     NEXT iNum
 
@@ -677,22 +706,33 @@ SUB MOVE (iShip AS INTEGER, dDir AS INTEGER, iCost AS INTEGER)
     Ship(iShip).Energy = Ship(iShip).Energy - Cost(iCost).Movement
     Ship(iShip).Speed = Ship(iShip).Speed + (dDir * Ship(iShip).Acceleration)
 
+    IF Ship(iShip).Speed > Ship(iShip).MaxSpeed THEN
+        Ship(iShip).Speed = Ship(iShip).MaxSpeed
+    END IF
+
+    IF Ship(iShip).Speed < -Ship(iShip).MaxSpeed THEN
+        Ship(iShip).Speed = -Ship(iShip).MaxSpeed
+    END IF
+
 END SUB
 
 SUB RANDOMEVENT
     SHARED iStarCount AS INTEGER
 
     DIM iEvent AS INTEGER
-    iEvent = (100 * RND)
+    iEvent = INT(1000 * RND)
     SELECT CASE iEvent
-    CASE 0 TO 69
+    CASE 0 TO 699
         STARCREATE 16 * RND + 16, bFALSE
 
-    CASE 70 TO 76
+    CASE 700 TO 769
         iStarCount = iStarCount - 1
 
-    CASE 77 TO 79
+    CASE 770 TO 799
         STARCREATE 16 * RND + 1, bFALSE
+
+    CASE 800 TO 999
+        ' DO NOTHING
 
     CASE ELSE
         SHIPCREATE
@@ -817,11 +857,19 @@ SUB SHIPCREATE
 
         Ship(iShip).Acceleration = EnemyClass(Ship(iShip).ShipType).Acceleration
         Ship(iShip).Speed = 0
+        Ship(iShip).MaxSpeed = EnemyClass(Ship(iShip).ShipType).MaxSpeed
+        Ship(iShip).Friction = EnemyClass(Ship(iShip).ShipType).Friction
         Ship(iShip).State = sNORMAL
 
         Ship(iShip).ShotBounds = EnemyClass(Ship(iShip).ShipType).ShotBounds
         Ship(iShip).ShotType = EnemyClass(Ship(iShip).ShipType).ShotType
         Ship(iShip).ShotSpeed = EnemyClass(Ship(iShip).ShipType).ShotSpeed
+        Ship(iShip).ShotCooldown = EnemyClass(Ship(iShip).ShipType).ShotCooldown
+        Ship(iShip).CooldownTimer = 0
+
+        IF iShip > iEnemyCount THEN
+            iEnemyCount = iShip
+        END IF
     END IF
 END SUB
 
@@ -854,6 +902,8 @@ SUB SHOOT (iShip AS INTEGER, iCost AS INTEGER)
     Shot(iShot).Boundaries = Ship(iShip).ShotBounds
     Shot(iShot).ShotType = Ship(iShip).ShotType
     Shot(iShot).Speed = Ship(iShip).ShotSpeed
+
+    Ship(iShip).CooldownTimer = Ship(iShip).ShotCooldown
 
     'Increases shot count.
     iShotCount = iShotCount + 1
@@ -903,6 +953,10 @@ SUB UPDATESHIP (ShipIndex AS INTEGER)
     'Shot temporary variable.
     DIM iShot AS INTEGER
 
+    IF Ship(ShipIndex).CooldownTimer > 0 THEN
+        Ship(ShipIndex).CooldownTimer = Ship(ShipIndex).CooldownTimer - 1
+    END IF
+
     'Restoration of ship speed.
     IF (Ship(ShipIndex).Speed = 0) THEN
         Ship(ShipIndex).Energy = Ship(ShipIndex).Energy + 5 * (Ship(ShipIndex).EnergyRestoreSpeed / 10)
@@ -914,7 +968,7 @@ SUB UPDATESHIP (ShipIndex AS INTEGER)
     'Initialization of movement indicators.
     DIM bHit  AS INTEGER
     DIM lMove AS LONG
-    bHit = FALSE
+    bHit = bFALSE
     lMove = 0
 
     'Calculate player shots position and best direction to move
@@ -964,9 +1018,9 @@ SUB UPDATESHIP (ShipIndex AS INTEGER)
             IF (bHit) THEN
                 MOVE ShipIndex, SGN(lMove), (Ship(ShipIndex).ShipType + 1)
             ELSE
-                IF (Ship(ShipIndex).Position.X < 25) THEN
+                IF (Ship(ShipIndex).Position.X < 8) THEN
                     MOVE ShipIndex, dRIGHT, (Ship(ShipIndex).ShipType + 1)
-                ELSEIF (Ship(ShipIndex).Position.X > 279) THEN
+                ELSEIF (Ship(ShipIndex).Position.X > 311) THEN
                     MOVE ShipIndex, dLEFT, (Ship(ShipIndex).ShipType + 1)
                 ELSE
                     IF (Ship(ShipIndex).Energy >= Cost(Ship(ShipIndex).ShipType + 1).Movement + Cost(Ship(ShipIndex).ShipType + 1).Shot) THEN
@@ -981,8 +1035,12 @@ SUB UPDATESHIP (ShipIndex AS INTEGER)
         END IF
         'Offensive action of the ship.
         IF (ABS(Ship(ShipIndex).Position.X - Ship(0).Position.X) < 40) THEN
-            IF ((Ship(ShipIndex).Energy > Cost(Ship(ShipIndex).ShipType + 1).Shot) AND (iShotCount < iMAXSHOTS)) THEN SHOOT ShipIndex, (Ship(ShipIndex).ShipType + 1)
+            IF (Ship(ShipIndex).CooldownTimer = 0) AND (Ship(ShipIndex).Energy > Cost(Ship(ShipIndex).ShipType + 1).Shot) AND (iShotCount < iMAXSHOTS) THEN
+                SHOOT ShipIndex, (Ship(ShipIndex).ShipType + 1)
+            END IF
         END IF
+
+
         'Move of the "smart"(intelligence 1) enemy.
     ELSEIF (EnemyClass(Ship(ShipIndex).ShipType).Inteligence = 1) THEN
         'Defensive action of the ship.
@@ -990,9 +1048,9 @@ SUB UPDATESHIP (ShipIndex AS INTEGER)
             IF (bHit) THEN
                 MOVE ShipIndex, SGN(lMove), (Ship(ShipIndex).ShipType + 1)
             ELSE
-                IF (Ship(ShipIndex).Position.X < 25) THEN
+                IF (Ship(ShipIndex).Position.X < 8) THEN
                     MOVE ShipIndex, dRIGHT, (Ship(ShipIndex).ShipType + 1)
-                ELSEIF (Ship(ShipIndex).Position.X > 279) THEN
+                ELSEIF (Ship(ShipIndex).Position.X > 311) THEN
                     MOVE ShipIndex, dLEFT, (Ship(ShipIndex).ShipType + 1)
                 ELSE
                     IF (Ship(ShipIndex).Energy >= 3 * Cost(Ship(ShipIndex).ShipType + 1).Movement + 2 * Cost(Ship(ShipIndex).ShipType + 1).Shot) THEN
@@ -1006,14 +1064,20 @@ SUB UPDATESHIP (ShipIndex AS INTEGER)
             END IF
         END IF
         'Offensive action of the ship.
-        IF (ABS(Ship(ShipIndex).Position.X - Ship(0).Position.X) < 20) THEN
-            IF ((Ship(ShipIndex).Energy > Cost(Ship(ShipIndex).ShipType + 1).Shot) AND (iShotCount < iMAXSHOTS)) THEN SHOOT ShipIndex, (Ship(ShipIndex).ShipType + 1)
+        IF (ABS(Ship(ShipIndex).Position.X - Ship(0).Position.X) < 18) THEN
+            IF (Ship(ShipIndex).CooldownTimer = 0) AND (Ship(ShipIndex).Energy > Cost(Ship(ShipIndex).ShipType + 1).Shot) AND (iShotCount < iMAXSHOTS) THEN
+                SHOOT ShipIndex, (Ship(ShipIndex).ShipType + 1)
+            END IF
         END IF
+
     END IF
 
     Ship(ShipIndex).Position.X = Ship(ShipIndex).Position.X + Ship(ShipIndex).Speed
     IF (Ship(ShipIndex).Position.X < 0) THEN Ship(ShipIndex).Position.X = 0
     IF (Ship(ShipIndex).Position.X > 303) THEN Ship(ShipIndex).Position.X = 303
+
+    APPLYFRICTION ShipIndex
+
     EXIT SUB
 
 END SUB
@@ -1048,27 +1112,35 @@ SUB UPDATESHIPS (iEnemyCount AS INTEGER, iLives AS INTEGER)
             Ship(0).Speed = 0
         END IF
 
+        APPLYFRICTION 0
+
         IF (Ship(0).Speed = 0) THEN
-            Ship(0).Energy = Ship(0).Energy + 5 * (Ship(0).EnergyRestoreSpeed / 10)
+            Ship(0).Energy = Ship(0).Energy + 2 * (Ship(0).EnergyRestoreSpeed / 10)
         ELSE
             Ship(0).Energy = Ship(0).Energy + (Ship(0).EnergyRestoreSpeed / 10)
         END IF
         IF (Ship(0).Energy > Ship(0).MaxEnergy) THEN Ship(0).Energy = Ship(0).MaxEnergy
 
         IF (KEYDOWN(kSPACE)) THEN
-            IF ((iShotCount < iMAXSHOTS) AND (Ship(0).Energy > Cost(0).Shot)) THEN SHOOT 0, 0
+            IF (Ship(0).CooldownTimer = 0) AND (iShotCount < iMAXSHOTS) AND (Ship(0).Energy > Cost(0).Shot) THEN
+                SHOOT 0, 0
+            END IF
         END IF
 
+        IF Ship(0).CooldownTimer > 0 THEN
+            Ship(0).CooldownTimer = Ship(0).CooldownTimer - 1
+        END IF
         'If ship exploded, take life and restart
     ELSEIF (Ship(0).State = sUNEXST) THEN
         iLives = iLives - 1
 
         Ship(0).State = sNORMAL
-        Ship(0).Energy = 1024
-        Ship(0).MaxEnergy = 1024
+        Ship(0).Energy = 320
+        Ship(0).MaxEnergy = 320
         Ship(0).Speed = 0
         Ship(0).Position.X = INT((303 - 0 + 1) * RND + 0)
         Ship(0).Position.Y = 159
+        Ship(0).CooldownTimer = 0
 
         'If ship's exploding then draw it exploding.
     ELSEIF (Ship(0).State >= sEXPLO2) THEN
@@ -1107,6 +1179,8 @@ SUB UPDATESHIPS (iEnemyCount AS INTEGER, iLives AS INTEGER)
             'Defines ship's control variables.
             Ship(i).Acceleration = Ship(iEnemyCount + 1).Acceleration
             Ship(i).Speed = Ship(iEnemyCount + 1).Speed
+            Ship(i).MaxSpeed = Ship(iEnemyCount + 1).MaxSpeed
+            Ship(i).Friction = Ship(iEnemyCount + 1).Friction
             Ship(i).State = Ship(iEnemyCount + 1).State
 
             'Initializes ship's position.
@@ -1121,6 +1195,8 @@ SUB UPDATESHIPS (iEnemyCount AS INTEGER, iLives AS INTEGER)
             'Defines ship's shot information.
             Ship(i).ShotType = Ship(iEnemyCount + 1).ShotType
             Ship(i).ShotSpeed = Ship(iEnemyCount + 1).ShotSpeed
+            Ship(i).ShotCooldown = Ship(iEnemyCount + 1).ShotCooldown
+            Ship(i).CooldownTimer = Ship(iEnemyCount + 1).CooldownTimer
 
             'If ship's exploding then draw it exploding.
         ELSEIF (Ship(i).State >= sEXPLO2) THEN

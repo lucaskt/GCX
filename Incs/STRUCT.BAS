@@ -28,11 +28,14 @@ TYPE EnemyShipClassType
     MaxEnergy          AS INTEGER
     'Ship behavior related fields:
     Acceleration       AS INTEGER
+    MaxSpeed           AS INTEGER
+    Friction           AS INTEGER
     Inteligence        AS INTEGER
     'Ship's shot related fields:
     ShotBounds         AS RectType
     ShotType           AS INTEGER
     ShotSpeed          AS INTEGER
+    ShotCooldown       AS INTEGER
 END TYPE
 
 'Structure to hold information of on-screen shots.
@@ -58,6 +61,8 @@ TYPE ShipType
     MaxEnergy          AS INTEGER
     'Ship's behavior related fields:
     Acceleration       AS INTEGER
+    MaxSpeed           AS INTEGER
+    Friction           AS INTEGER
     Position           AS CoordType
     ShipType           AS INTEGER
     Speed              AS INTEGER
@@ -66,6 +71,8 @@ TYPE ShipType
     ShotBounds         AS RectType
     ShotType           AS INTEGER
     ShotSpeed          AS INTEGER
+    ShotCooldown       AS INTEGER
+    CooldownTimer      AS INTEGER
 END TYPE
 
 'Structure to hold star's information.
