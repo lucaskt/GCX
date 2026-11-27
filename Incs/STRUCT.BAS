@@ -30,7 +30,7 @@ TYPE EnemyShipClassType
     Acceleration       AS INTEGER
     MaxSpeed           AS INTEGER
     Friction           AS INTEGER
-    Inteligence        AS INTEGER
+    Intelligence       AS INTEGER
     'Ship's shot related fields:
     ShotBounds         AS RectType
     ShotType           AS INTEGER
@@ -67,6 +67,8 @@ TYPE ShipType
     ShipType           AS INTEGER
     Speed              AS INTEGER
     State              AS INTEGER
+    WanderDir          AS INTEGER
+    WanderTimer        AS INTEGER
     'Ship's shot related fields:
     ShotBounds         AS RectType
     ShotType           AS INTEGER

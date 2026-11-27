@@ -37,6 +37,7 @@ DECLARE SUB UPDATESHIPS (iEnemyCount AS INTEGER, iLives AS INTEGER)
 DECLARE SUB UPDATESHOTS (iShotCount AS INTEGER, iEnemyCount AS INTEGER, lScore AS LONG)
 DECLARE SUB UPDATESTARS (iStarCount AS INTEGER)
 
+DECLARE FUNCTION CANFIRE% (iShip AS INTEGER)
 DECLARE FUNCTION COLLISION% (Shot AS ANY, Ship AS ANY)
 DECLARE FUNCTION IIF% (Condition AS INTEGER, TrueVal AS INTEGER, FalseVal AS INTEGER)
 DECLARE FUNCTION MAINMENU% ()
@@ -164,6 +165,18 @@ SUB APPLYFRICTION (iShip AS INTEGER)
 
 END SUB
 
+FUNCTION CANFIRE% (iShip AS INTEGER)
+    SHARED Cost() AS EnergyCostsType
+    SHARED Ship() AS ShipType
+    SHARED iShotCount AS INTEGER
+
+    IF (Ship(iShip).State = sNORMAL) AND (Ship(iShip).CooldownTimer = 0) AND (Ship(iShip).Energy >= Cost(Ship(iShip).ShipType + 1).Shot) AND (iShotCount < iMAXSHOTS) THEN
+        CANFIRE% = bTRUE
+    ELSE
+        CANFIRE% = bFALSE
+    END IF
+END FUNCTION
+
 'This rountine checks for collisions between shots and ships, if collision
 'has ocurred it returns bTRUE == -1, if not it returns bFALSE == 0.
 FUNCTION COLLISION% (Shot AS ShotType, Ship AS ShipType)
@@ -287,9 +300,19 @@ SUB DRAWSHIPS (iEnemyCount AS INTEGER)
 
     DIM iSpriteIndex AS INTEGER
     DIM i AS INTEGER
-
+    DIM dE AS INTEGER
     FOR i = 0 TO iEnemyCount
         iSpriteIndex = IIF(i = 0, 0, Ship(i).ShipType + 1)
+
+        'Debug Ship Energy Level
+        IF (i <> 0) THEN
+            dE = INT(10 * Ship(i).Energy / Ship(i).MaxEnergy)
+
+            IF dE < 0 THEN dE = 0
+            IF dE > 10 THEN dE = 10
+            HLINE Ship(i).Position.X + 3, Ship(i).Position.X + 13, Ship(i).Position.Y + 16, 4
+            HLINE Ship(i).Position.X + 3, Ship(i).Position.X + 3 + dE, Ship(i).Position.Y + 16, IIF%(dE = 10, 2, IIF%(dE > 5, 14, 4))
+        END IF
 
         IF (Ship(i).State = sNORMAL) THEN
             PUTX Ship(i).Position.X, Ship(i).Position.Y, MaskSp(1, iSpriteIndex), Sprite(1, iSpriteIndex)
@@ -411,16 +434,16 @@ SUB INITENEMYCLASSES
     EnemyClass(0).Boundaries.Right = 13
 
     'Defines ship's energy settings.
-    EnemyClass(0).Cost.Movement = 5
-    EnemyClass(0).Cost.Shot = 80
-    EnemyClass(0).EnergyRestoreSpeed = 10
-    EnemyClass(0).MaxEnergy = 240
+    EnemyClass(0).Cost.Movement = 2
+    EnemyClass(0).Cost.Shot = 60
+    EnemyClass(0).EnergyRestoreSpeed = 20
+    EnemyClass(0).MaxEnergy = 260
 
     'Defines ship's control variables.
     EnemyClass(0).Acceleration = 2
     EnemyClass(0).MaxSpeed = 2
     EnemyClass(0).Friction = 1
-    EnemyClass(0).Inteligence = 0
+    EnemyClass(0).Intelligence = 0
 
     'Defines ship's shot boundaries.
     EnemyClass(0).ShotBounds.Top = 7
@@ -431,7 +454,7 @@ SUB INITENEMYCLASSES
     'Defines ship's shot information.
     EnemyClass(0).ShotType = 1
     EnemyClass(0).ShotSpeed = 2
-    EnemyClass(0).ShotCooldown = 30
+    EnemyClass(0).ShotCooldown = 25
 
     'Defines ship's boundaries.
     EnemyClass(1).Boundaries.Top = 1
@@ -449,7 +472,7 @@ SUB INITENEMYCLASSES
     EnemyClass(1).Acceleration = 3
     EnemyClass(1).MaxSpeed = 3
     EnemyClass(1).Friction = 1
-    EnemyClass(1).Inteligence = 1
+    EnemyClass(1).Intelligence = 1
 
     'Defines ship's shot boundaries.
     EnemyClass(1).ShotBounds.Top = 10
@@ -532,7 +555,6 @@ SUB INITGAME
 
     'Loops through all enemies setting them up.
     FOR iNum = 1 TO iEnemyCount
-
         Ship(iNum).ShipType = INT((1 - 0 + 1) * RND + 0)
 
         Ship(iNum).Boundaries = EnemyClass(Ship(iNum).ShipType).Boundaries
@@ -549,6 +571,8 @@ SUB INITGAME
         Ship(iNum).Friction = EnemyClass(Ship(iNum).ShipType).Friction
         Ship(iNum).Speed = 0
         Ship(iNum).State = sNORMAL
+        Ship(iNum).WanderDir = 0
+        Ship(iNum).WanderTimer = 0
 
         Ship(iNum).ShotBounds = EnemyClass(Ship(iNum).ShipType).ShotBounds
         Ship(iNum).ShotType = EnemyClass(Ship(iNum).ShipType).ShotType
@@ -845,6 +869,7 @@ SUB SHIPCREATE
         FOR iShip = 1 TO iMAXENEMY - 1
             IF (Ship(iShip).State = sUNEXST) THEN EXIT FOR
         NEXT iShip
+
         Ship(iShip).ShipType = INT((1 - 0 + 1) * RND + 0)
         Ship(iShip).Boundaries = EnemyClass(Ship(iShip).ShipType).Boundaries
 
@@ -860,6 +885,8 @@ SUB SHIPCREATE
         Ship(iShip).MaxSpeed = EnemyClass(Ship(iShip).ShipType).MaxSpeed
         Ship(iShip).Friction = EnemyClass(Ship(iShip).ShipType).Friction
         Ship(iShip).State = sNORMAL
+        Ship(iShip).WanderDir = 0
+        Ship(iShip).WanderTimer = 0
 
         Ship(iShip).ShotBounds = EnemyClass(Ship(iShip).ShipType).ShotBounds
         Ship(iShip).ShotType = EnemyClass(Ship(iShip).ShipType).ShotType
@@ -986,23 +1013,7 @@ SUB UPDATESHIP (ShipIndex AS INTEGER)
                     IF (COLLISION(Shot(iShot), Ship(ShipIndex))) THEN
                         'Flag indicating ship has to move.
                         bHit = bTRUE
-
-                        'If ship is on either the left or right border of the
-                        'screen in order for it not to get cornered. (in a 20
-                        ' pixel range).
-                        IF (Ship(ShipIndex).Position.X < 25) THEN
-                            lMove = 1
-                            Shot(iShot).Position.Y = iTmpY
-                            EXIT FOR
-                        ELSEIF (Ship(ShipIndex).Position.X > 279) THEN
-                            lMove = -1
-                            Shot(iShot).Position.Y = iTmpY
-                            EXIT FOR
-                            'If the ship isn't cornered then simply move to where
-                            'shots have less weigth.
-                        ELSE
-                            lMove = lMove + ((Ship(ShipIndex).Position.X - Shot(iShot).Position.X) * (150 - iTmpY))
-                        END IF
+                        lMove = lMove + ((Ship(ShipIndex).Position.X - Shot(iShot).Position.X) * (150 - iTmpY))
                     END IF
                     'Restore shot position.
                     Shot(iShot).Position.Y = iTmpY
@@ -1012,37 +1023,74 @@ SUB UPDATESHIP (ShipIndex AS INTEGER)
     NEXT iShot
 
     'Move of the "dumb"(intelligence 0) enemy.
-    IF (EnemyClass(Ship(ShipIndex).ShipType).Inteligence = 0) THEN
-        'Defensive action of the ship.
-        IF (Ship(ShipIndex).Energy > Cost(Ship(ShipIndex).ShipType + 1).Movement) THEN
-            IF (bHit) THEN
-                MOVE ShipIndex, SGN(lMove), (Ship(ShipIndex).ShipType + 1)
-            ELSE
-                IF (Ship(ShipIndex).Position.X < 8) THEN
-                    MOVE ShipIndex, dRIGHT, (Ship(ShipIndex).ShipType + 1)
-                ELSEIF (Ship(ShipIndex).Position.X > 311) THEN
-                    MOVE ShipIndex, dLEFT, (Ship(ShipIndex).ShipType + 1)
-                ELSE
-                    IF (Ship(ShipIndex).Energy >= Cost(Ship(ShipIndex).ShipType + 1).Movement + Cost(Ship(ShipIndex).ShipType + 1).Shot) THEN
-                        IF (Ship(ShipIndex).Position.X < Ship(0).Position.X) THEN
-                            MOVE ShipIndex, dRIGHT, (Ship(ShipIndex).ShipType + 1)
-                        ELSE
-                            MOVE ShipIndex, dLEFT, (Ship(ShipIndex).ShipType + 1)
-                        END IF
-                    END IF
+    IF (EnemyClass(Ship(ShipIndex).ShipType).Intelligence = 0) THEN
+        'Offensive action of the ship.
+        DIM iFireRange  AS INTEGER
+        iFireRange = 120
+
+        DIM iFireChance AS INTEGER
+        IF (ABS(Ship(ShipIndex).Position.X - Ship(0).Position.X) < iFireRange) THEN
+            IF (CANFIRE%(ShipIndex)) THEN
+                iFireChance = 100
+                IF (INT(100 * RND) < iFireChance) THEN
+                    SHOOT ShipIndex, (Ship(ShipIndex).ShipType + 1)
                 END IF
             END IF
         END IF
-        'Offensive action of the ship.
-        IF (ABS(Ship(ShipIndex).Position.X - Ship(0).Position.X) < 40) THEN
-            IF (Ship(ShipIndex).CooldownTimer = 0) AND (Ship(ShipIndex).Energy > Cost(Ship(ShipIndex).ShipType + 1).Shot) AND (iShotCount < iMAXSHOTS) THEN
-                SHOOT ShipIndex, (Ship(ShipIndex).ShipType + 1)
+
+        'Defensive action of the ship.
+        IF (Ship(ShipIndex).WanderTimer > 0) THEN
+            Ship(ShipIndex).WanderTimer = Ship(ShipIndex).WanderTimer - 1
+        ELSE
+            DIM iR AS INTEGER
+            iR = INT(100 * RND)
+
+            IF iR < 15 THEN
+                Ship(ShipIndex).WanderDir = 0
+            ELSEIF iR < 45 THEN
+                Ship(ShipIndex).WanderDir = 1
+            ELSEIF iR < 75 THEN
+                Ship(ShipIndex).WanderDir = -1
+            ELSE
+                Ship(ShipIndex).WanderDir = 2
             END IF
+            Ship(ShipIndex).WanderTimer = 45 + INT(75 * RND)
         END IF
 
+        DIM iMoveReserve AS INTEGER
+        iMoveReserve = Cost(Ship(ShipIndex).ShipType + 1).Movement + Cost(Ship(ShipIndex).ShipType + 1).Shot
+        IF (Ship(ShipIndex).Energy > iMoveReserve) THEN
+            IF (bHit) THEN
+                Ship(ShipIndex).WanderDir = SGN(lMove)
+                Ship(ShipIndex).WanderTimer = 0
+            ELSE
+                IF (Ship(ShipIndex).Position.X < 8) THEN
+                    Ship(ShipIndex).WanderDir = 1
+                    Ship(ShipIndex).WanderTimer = 30 + INT(60 * RND)
+                ELSEIF (Ship(ShipIndex).Position.X > 311) THEN
+                    Ship(ShipIndex).WanderDir = -1
+                    Ship(ShipIndex).WanderTimer = 30 + INT(60 * RND)
+                END IF
+            END IF
+
+            SELECT CASE Ship(ShipIndex).WanderDir
+            CASE -1
+                MOVE ShipIndex, dLEFT, (Ship(ShipIndex).ShipType + 1)
+            CASE 1
+                MOVE ShipIndex, dRIGHT, (Ship(ShipIndex).ShipType + 1)
+            CASE 2
+                IF Ship(ShipIndex).Position.X < Ship(0).Position.X THEN
+                    MOVE ShipIndex, dRIGHT, (Ship(ShipIndex).ShipType + 1)
+                ELSE
+                    MOVE ShipIndex, dLEFT, (Ship(ShipIndex).ShipType + 1)
+                END IF
+            CASE ELSE
+                'Do nothing.
+            END SELECT
+        END IF
 
         'Move of the "smart"(intelligence 1) enemy.
-    ELSEIF (EnemyClass(Ship(ShipIndex).ShipType).Inteligence = 1) THEN
+    ELSEIF (EnemyClass(Ship(ShipIndex).ShipType).Intelligence = 1) THEN
         'Defensive action of the ship.
         IF (Ship(ShipIndex).Energy > Cost(Ship(ShipIndex).ShipType + 1).Movement) THEN
             IF (bHit) THEN
@@ -1065,7 +1113,7 @@ SUB UPDATESHIP (ShipIndex AS INTEGER)
         END IF
         'Offensive action of the ship.
         IF (ABS(Ship(ShipIndex).Position.X - Ship(0).Position.X) < 18) THEN
-            IF (Ship(ShipIndex).CooldownTimer = 0) AND (Ship(ShipIndex).Energy > Cost(Ship(ShipIndex).ShipType + 1).Shot) AND (iShotCount < iMAXSHOTS) THEN
+            IF (CANFIRE%(ShipIndex)) THEN
                 SHOOT ShipIndex, (Ship(ShipIndex).ShipType + 1)
             END IF
         END IF
@@ -1182,6 +1230,8 @@ SUB UPDATESHIPS (iEnemyCount AS INTEGER, iLives AS INTEGER)
             Ship(i).MaxSpeed = Ship(iEnemyCount + 1).MaxSpeed
             Ship(i).Friction = Ship(iEnemyCount + 1).Friction
             Ship(i).State = Ship(iEnemyCount + 1).State
+            Ship(i).WanderDir = Ship(iEnemyCount + 1).WanderDir
+            Ship(i).WanderTimer = Ship(iEnemyCount + 1).WanderTimer
 
             'Initializes ship's position.
             Ship(i).Position = Ship(iEnemyCount + 1).Position
