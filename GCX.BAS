@@ -990,14 +990,11 @@ SUB UPDATESHIP (ShipIndex AS INTEGER)
     SHARED iEnemyCount AS INTEGER
     SHARED iShotCount  AS INTEGER
 
-    'Shot temporary variable.
-    DIM iShot AS INTEGER
-
     IF Ship(ShipIndex).CooldownTimer > 0 THEN
         Ship(ShipIndex).CooldownTimer = Ship(ShipIndex).CooldownTimer - 1
     END IF
 
-    'Restoration of ship speed.
+    'Restoration of ship energy.
     IF (Ship(ShipIndex).Speed = 0) THEN
         Ship(ShipIndex).Energy = Ship(ShipIndex).Energy + 5 * (Ship(ShipIndex).EnergyRestoreSpeed / 10)
     ELSE
@@ -1010,6 +1007,9 @@ SUB UPDATESHIP (ShipIndex AS INTEGER)
     DIM lMove AS LONG
     bHit = bFALSE
     lMove = 0
+
+    'Shot temporary variable.
+    DIM iShot AS INTEGER
 
     'Calculate player shots position and best direction to move
     FOR iShot = 0 TO (iMAXSHOTS - 1)
