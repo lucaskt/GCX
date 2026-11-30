@@ -28,7 +28,8 @@ DECLARE SUB INITGRAPHICS ()
 DECLARE SUB INITENEMYCLASSES ()
 DECLARE SUB MOVE (iShip AS INTEGER, dDir AS INTEGER, iCost AS INTEGER)
 DECLARE SUB RANDOMEVENT ()
-DECLARE SUB SHIPCREATE ()
+DECLARE SUB SHIPCREATE (iShipType AS INTEGER)
+DECLARE SUB SHIPSETENEMY (iShip AS INTEGER, iShipType AS INTEGER)
 DECLARE SUB SHOOT (iShip AS INTEGER, iShot AS INTEGER)
 DECLARE SUB STARCREATE (C AS INTEGER, bYSpread AS INTEGER)
 DECLARE SUB UPDATESCORE (lScore AS LONG, iLives AS INTEGER)
@@ -560,34 +561,11 @@ SUB INITGAME
     Ship(0).CooldownTimer = 0
 
     'Initializes enemy count.
-    iEnemyCount = INT((iMAXENEMY - 1 + 1) * RND + 1)
+    iEnemyCount = INT(iMAXENEMY * RND) + 1
 
     'Loops through all enemies setting them up.
     FOR iNum = 1 TO iEnemyCount
-        Ship(iNum).ShipType = INT((1 - 0 + 1) * RND + 0)
-
-        Ship(iNum).Boundaries = EnemyClass(Ship(iNum).ShipType).Boundaries
-
-        Ship(iNum).Energy = EnemyClass(Ship(iNum).ShipType).MaxEnergy
-        Ship(iNum).MaxEnergy = EnemyClass(Ship(iNum).ShipType).MaxEnergy
-        Ship(iNum).EnergyRestoreSpeed = EnemyClass(Ship(iNum).ShipType).EnergyRestoreSpeed
-
-        Ship(iNum).Position.X = INT((303 - 0 + 1) * RND + 0)
-        Ship(iNum).Position.Y = 8
-
-        Ship(iNum).Acceleration = EnemyClass(Ship(iNum).ShipType).Acceleration
-        Ship(iNum).MaxSpeed = EnemyClass(Ship(iNum).ShipType).MaxSpeed
-        Ship(iNum).Friction = EnemyClass(Ship(iNum).ShipType).Friction
-        Ship(iNum).Speed = 0
-        Ship(iNum).State = sNORMAL
-        Ship(iNum).WanderDir = 0
-        Ship(iNum).WanderTimer = 0
-
-        Ship(iNum).ShotBounds = EnemyClass(Ship(iNum).ShipType).ShotBounds
-        Ship(iNum).ShotType = EnemyClass(Ship(iNum).ShipType).ShotType
-        Ship(iNum).ShotSpeed = EnemyClass(Ship(iNum).ShipType).ShotSpeed
-        Ship(iNum).ShotCooldown = EnemyClass(Ship(iNum).ShipType).ShotCooldown
-        Ship(iNum).CooldownTimer = 0
+        SHIPSETENEMY iNum, INT(2 * RND)
     NEXT iNum
 
     FOR iNum = iEnemyCount + 1 TO iMAXENEMY
@@ -656,6 +634,7 @@ SUB INITGRAPHICS
 
     'Resets working segment.
     DEF SEG
+
 END SUB
 
 'This is the main menu routine, it returns the index of the selected option.
@@ -768,7 +747,7 @@ SUB RANDOMEVENT
         ' DO NOTHING
 
     CASE ELSE
-        SHIPCREATE
+        SHIPCREATE INT(2 * RND)
     END SELECT
 END SUB
 
@@ -871,45 +850,62 @@ FUNCTION RUNGAME&
 
 END FUNCTION
 
-SUB SHIPCREATE
-    SHARED iEnemyCount  AS INTEGER
+SUB SHIPSETENEMY (iShip AS INTEGER, iShipType AS INTEGER)
     SHARED Ship()       AS ShipType
     SHARED EnemyClass() AS EnemyShipClassType
 
-    DIM iShip AS INTEGER
+    IF iShipType < 0 THEN iShipType = 0
+    IF iShipType > 1 THEN iShipType = 1
 
-    IF (iEnemyCount < iMAXENEMY) THEN
-        FOR iShip = 1 TO iMAXENEMY - 1
-            IF (Ship(iShip).State = sUNEXST) THEN EXIT FOR
-        NEXT iShip
+    Ship(iShip).ShipType = iShipType
+    Ship(iShip).Boundaries = EnemyClass(Ship(iShip).ShipType).Boundaries
 
-        Ship(iShip).ShipType = INT((1 - 0 + 1) * RND + 0)
-        Ship(iShip).Boundaries = EnemyClass(Ship(iShip).ShipType).Boundaries
+    Ship(iShip).Energy = EnemyClass(Ship(iShip).ShipType).MaxEnergy
+    Ship(iShip).MaxEnergy = EnemyClass(Ship(iShip).ShipType).MaxEnergy
+    Ship(iShip).EnergyRestoreSpeed = EnemyClass(Ship(iShip).ShipType).EnergyRestoreSpeed
 
-        Ship(iShip).Energy = EnemyClass(Ship(iShip).ShipType).MaxEnergy
-        Ship(iShip).MaxEnergy = EnemyClass(Ship(iShip).ShipType).MaxEnergy
-        Ship(iShip).EnergyRestoreSpeed = EnemyClass(Ship(iShip).ShipType).EnergyRestoreSpeed
+    Ship(iShip).Position.X = INT(304 * RND)
+    Ship(iShip).Position.Y = 8
 
-        Ship(iShip).Position.X = INT((303 - 0 + 1) * RND + 0)
-        Ship(iShip).Position.Y = 8
+    Ship(iShip).Acceleration = EnemyClass(Ship(iShip).ShipType).Acceleration
+    Ship(iShip).MaxSpeed = EnemyClass(Ship(iShip).ShipType).MaxSpeed
+    Ship(iShip).Friction = EnemyClass(Ship(iShip).ShipType).Friction
 
-        Ship(iShip).Acceleration = EnemyClass(Ship(iShip).ShipType).Acceleration
-        Ship(iShip).Speed = 0
-        Ship(iShip).MaxSpeed = EnemyClass(Ship(iShip).ShipType).MaxSpeed
-        Ship(iShip).Friction = EnemyClass(Ship(iShip).ShipType).Friction
-        Ship(iShip).State = sNORMAL
-        Ship(iShip).WanderDir = 0
-        Ship(iShip).WanderTimer = 0
+    Ship(iShip).Speed = 0
+    Ship(iShip).State = sNORMAL
+    Ship(iShip).WanderDir = 0
+    Ship(iShip).WanderTimer = 0
 
-        Ship(iShip).ShotBounds = EnemyClass(Ship(iShip).ShipType).ShotBounds
-        Ship(iShip).ShotType = EnemyClass(Ship(iShip).ShipType).ShotType
-        Ship(iShip).ShotSpeed = EnemyClass(Ship(iShip).ShipType).ShotSpeed
-        Ship(iShip).ShotCooldown = EnemyClass(Ship(iShip).ShipType).ShotCooldown
-        Ship(iShip).CooldownTimer = 0
+    Ship(iShip).ShotBounds = EnemyClass(Ship(iShip).ShipType).ShotBounds
+    Ship(iShip).ShotType = EnemyClass(Ship(iShip).ShipType).ShotType
+    Ship(iShip).ShotSpeed = EnemyClass(Ship(iShip).ShipType).ShotSpeed
+    Ship(iShip).ShotCooldown = EnemyClass(Ship(iShip).ShipType).ShotCooldown
+    Ship(iShip).CooldownTimer = 0
+END SUB
 
-        IF iShip > iEnemyCount THEN
-            iEnemyCount = iShip
+SUB SHIPCREATE (iShipType AS INTEGER)
+    SHARED iEnemyCount  AS INTEGER
+    SHARED Ship()       AS ShipType
+
+    DIM iShip  AS INTEGER
+    DIM bFound AS INTEGER
+
+    IF (iEnemyCount >= iMAXENEMY) THEN EXIT SUB
+
+    bFound = bFALSE
+    FOR iShip = 1 TO iMAXENEMY
+        IF (Ship(iShip).State = sUNEXST) THEN
+            bFound = bTRUE
+            EXIT FOR
         END IF
+    NEXT iShip
+
+    IF bFound = bFALSE THEN EXIT SUB
+
+    SHIPSETENEMY iShip, iShipType
+
+    IF iShip > iEnemyCount THEN
+        iEnemyCount = iShip
     END IF
 END SUB
 
@@ -1221,54 +1217,23 @@ SUB UPDATESHIPS (iEnemyCount AS INTEGER, iLives AS INTEGER)
     ' * 5    - sUNEXST: Ship unexistant (exploded or never initialized).
     'Again, I am aware that this is a somewhat dirty fix to the problem, but
     'doing concurrent programming in QB can really be a pain in the ass.
-    FOR i = 1 TO iEnemyCount
-        'Check ship state and draw it accordingly
-        IF (Ship(i).State = sNORMAL) THEN
-            UPDATESHIP i
+    iShip = 1
+    WHILE iShip <= iEnemyCount
+    'Check ship state and draw it accordingly
+        IF (Ship(iShip).State = sNORMAL) THEN
+            UPDATESHIP iShip
             'If ship is unexistant, move another ship to it's place.
-        ELSEIF (Ship(i).State = sUNEXST) THEN
+        ELSEIF (Ship(iShip).State = sUNEXST) THEN
+            Ship(iShip) = Ship(iEnemyCount)
+            Ship(iEnemyCount).State = sUNEXST
             iEnemyCount = iEnemyCount - 1
-
-            'Defines ship's boundaries.
-            Ship(i).Boundaries = Ship(iEnemyCount + 1).Boundaries
-
-            'Defines ship's energy settings.
-            Ship(i).Energy = Ship(iEnemyCount + 1).Energy
-            Ship(i).MaxEnergy = Ship(iEnemyCount + 1).MaxEnergy
-            Ship(i).EnergyRestoreSpeed = Ship(iEnemyCount + 1).EnergyRestoreSpeed
-
-            'Defines ship's control variables.
-            Ship(i).Acceleration = Ship(iEnemyCount + 1).Acceleration
-            Ship(i).Speed = Ship(iEnemyCount + 1).Speed
-            Ship(i).MaxSpeed = Ship(iEnemyCount + 1).MaxSpeed
-            Ship(i).Friction = Ship(iEnemyCount + 1).Friction
-            Ship(i).State = Ship(iEnemyCount + 1).State
-            Ship(i).WanderDir = Ship(iEnemyCount + 1).WanderDir
-            Ship(i).WanderTimer = Ship(iEnemyCount + 1).WanderTimer
-
-            'Initializes ship's position.
-            Ship(i).Position = Ship(iEnemyCount + 1).Position
-
-            'Defines own type (not used except for enemy ships).
-            Ship(i).ShipType = Ship(iEnemyCount + 1).ShipType
-
-            'Defines ship's shot boundaries.
-            Ship(i).ShotBounds = Ship(iEnemyCount + 1).ShotBounds
-
-            'Defines ship's shot information.
-            Ship(i).ShotType = Ship(iEnemyCount + 1).ShotType
-            Ship(i).ShotSpeed = Ship(iEnemyCount + 1).ShotSpeed
-            Ship(i).ShotCooldown = Ship(iEnemyCount + 1).ShotCooldown
-            Ship(i).CooldownTimer = Ship(iEnemyCount + 1).CooldownTimer
-
             'If ship's exploding then draw it exploding.
-        ELSEIF (Ship(i).State >= sEXPLO2) THEN
-            Ship(i).State = Ship(i).State + 1
+        ELSE
+            Ship(iShip).State = Ship(iShip).State + 1
             'If ship's exploding then draw it exploding.
-        ELSEIF (Ship(i).State >= sEXPLO1) THEN
-            Ship(i).State = Ship(i).State + 1
         END IF
-    NEXT i
+        iShip = iShip + 1
+    WEND
 
 END SUB
 
